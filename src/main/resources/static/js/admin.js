@@ -48,15 +48,6 @@ const api = {
 
 const state = { user: null, users: [], challenges: [], summary: null };
 
-const ensureBasicDifficultyOption = () => {
-    document.querySelectorAll('select[name="difficulty"]').forEach(select => {
-        if (!select.querySelector('option[value="BASIC"]')) {
-            select.insertAdjacentHTML("afterbegin", '<option value="BASIC">BASIC</option>');
-        }
-    });
-};
-new MutationObserver(ensureBasicDifficultyOption).observe(document.documentElement, { childList: true, subtree: true });
-
 function signOut() {
     store.clear();
     location.replace("/");
