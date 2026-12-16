@@ -12,8 +12,6 @@ import com.securecode.ai.dto.ChallengeResponse;
 import com.securecode.ai.dto.TestCaseRequest;
 import com.securecode.ai.entity.Challenge;
 import com.securecode.ai.entity.Difficulty;
-import com.securecode.ai.entity.Role;
-import com.securecode.ai.entity.User;
 import com.securecode.ai.repository.ChallengeRepository;
 import com.securecode.ai.repository.SubmissionRepository;
 import com.securecode.ai.repository.UserRepository;

@@ -4,7 +4,6 @@ import com.securecode.ai.dto.FunctionalEvaluationResponse;
 import com.securecode.ai.dto.SubmissionRequest;
 import com.securecode.ai.service.FunctionalEvaluationService;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
