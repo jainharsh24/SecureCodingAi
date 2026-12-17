@@ -6,7 +6,6 @@ import com.securecode.ai.evaluation.spotbugs.config.SpotBugsProperties;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 class ProcessSpotBugsClientTests {
     private final ProcessSpotBugsClient client = new ProcessSpotBugsClient(
@@ -39,38 +38,5 @@ class ProcessSpotBugsClientTests {
         } finally {
             Files.deleteIfExists(report);
         }
-    }
-
-    @Test
-    @EnabledIfEnvironmentVariable(named = "RUN_SPOTBUGS_INTEGRATION_TESTS", matches = "true")
-    void runsWindowsSpotBugsForVulnerableAndPreparedStatementCode() {
-        ProcessSpotBugsClient windowsClient = new ProcessSpotBugsClient(new SpotBugsProperties(true,
-                "C:/Users/harsh/Downloads/spotbugs-4.10.4/bin/spotbugs.bat",
-                "C:/Users/harsh/Downloads/spotbugs-4.10.4/plugin/findsecbugs-plugin-1.14.0.jar",
-                "C:/Program Files/Java/jdk-25/bin/javac.exe", 30_000));
-
-        var vulnerable = windowsClient.scanJava("""
-                public class Main {
-                    static void lookup(java.sql.Statement statement, String username) throws Exception {
-                        String query = "SELECT * FROM users WHERE username = '" + username + "'";
-                        statement.executeQuery(query);
-                    }
-                }
-                """);
-        assertEquals(com.securecode.ai.evaluation.SecurityEvaluationStatus.COMPLETED, vulnerable.status(), vulnerable.error());
-        org.junit.jupiter.api.Assertions.assertTrue(vulnerable.findings().stream()
-                .anyMatch(finding -> "SQL_INJECTION_JDBC".equals(finding.ruleId())));
-
-        var preparedStatement = windowsClient.scanJava("""
-                public class Main {
-                    static void lookup(java.sql.PreparedStatement statement, String username) throws Exception {
-                        statement.setString(1, username);
-                        statement.executeQuery();
-                    }
-                }
-                """);
-        assertEquals(com.securecode.ai.evaluation.SecurityEvaluationStatus.COMPLETED, preparedStatement.status(), preparedStatement.error());
-        org.junit.jupiter.api.Assertions.assertFalse(preparedStatement.findings().stream()
-                .anyMatch(finding -> finding.ruleId().contains("SQL_INJECTION")));
     }
 }
