@@ -14,10 +14,9 @@ spring:
       ddl-auto: validate
     open-in-view: false
 
-  flyway:
-    enabled: true
-    baseline-on-migrate: true
-    baseline-version: 1
+  sql:
+    init:
+      mode: always
 
 judge0:
   base-url: ${JUDGE0_BASE_URL:http://localhost:2358}
