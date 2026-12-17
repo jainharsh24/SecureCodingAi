@@ -1233,6 +1233,8 @@ html[data-theme="dark"] .orb-two {
 }
 
 .learning-code-box {
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
@@ -1261,6 +1263,7 @@ html[data-theme="dark"] .orb-two {
 }
 
 .learning-code-box pre {
+  flex: 1 1 auto;
   margin: 0;
   padding: 14px;
   overflow-x: auto;
@@ -1444,6 +1447,7 @@ html[data-theme="dark"] .metric-icon {
   display: block;
   width: 100%;
   height: 7px;
+  padding: 0;
   flex: 0 0 auto;
   overflow: hidden;
   border-radius: 999px;
@@ -1458,7 +1462,7 @@ html[data-theme="dark"] .metric-icon {
   background: var(--brand);
 }
 
-.accuracy-meter.empty i {
+.accuracy-meter.is-empty i {
   background: transparent;
 }
 

@@ -52,7 +52,7 @@ function accuracyCards(items) {
           <span class="difficulty-pill difficulty-${item.difficulty.toLowerCase()}">${esc(item.difficulty)}</span>
           <div class="stat">${hasEval ? `${percent}%` : "N/A"}</div>
           <div class="stat-label">${hasEval ? `${item.successfulAttempts}/${item.evaluatedAttempts} evaluated attempts passed` : "No evaluated attempts"}</div>
-          <span class="accuracy-meter${hasEval ? "" : " empty"}"><i style="width:${percent}%"></i></span>
+          <span class="accuracy-meter${hasEval ? "" : " is-empty"}"><i style="width:${percent}%"></i></span>
         </article>`;
       }).join("")}
     </div>
