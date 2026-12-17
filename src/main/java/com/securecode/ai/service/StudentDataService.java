@@ -1,6 +1,7 @@
 package com.securecode.ai.service;
 
 import com.securecode.ai.dto.SubmissionHistoryResponse;
+import com.securecode.ai.dto.SavedUnderstandingQuizResponse;
 import com.securecode.ai.dto.LearningProgressPoint;
 import com.securecode.ai.dto.StudentAnalyticsResponse;
 import com.securecode.ai.dto.UserSummaryResponse;
@@ -14,11 +15,13 @@ import com.securecode.ai.entity.FunctionalEvaluation;
 import com.securecode.ai.entity.FunctionalEvaluationStatus;
 import com.securecode.ai.entity.SecurityEvaluation;
 import com.securecode.ai.entity.Submission;
+import com.securecode.ai.entity.UnderstandingAssessment;
 import com.securecode.ai.entity.User;
 import com.securecode.ai.evaluation.common.SecurityEvidenceSummary;
 import com.securecode.ai.repository.FunctionalEvaluationRepository;
 import com.securecode.ai.repository.SecurityEvaluationRepository;
 import com.securecode.ai.repository.SubmissionRepository;
+import com.securecode.ai.repository.UnderstandingAssessmentRepository;
 import com.securecode.ai.repository.UserRepository;
 import com.securecode.ai.repository.ChallengeRepository;
 import java.time.ZoneOffset;
@@ -48,29 +51,41 @@ public class StudentDataService {
     private final FunctionalEvaluationRepository functionals;
     private final SecurityEvaluationRepository securities;
     private final ChallengeRepository challenges;
+    private final UnderstandingAssessmentRepository understandingAssessments;
 
     public StudentDataService(UserRepository users, SubmissionRepository submissions, FunctionalEvaluationRepository functionals, SecurityEvaluationRepository securities) {
-        this(users, submissions, functionals, securities, null);
+        this(users, submissions, functionals, securities, null, null);
     }
-    @org.springframework.beans.factory.annotation.Autowired
+
     public StudentDataService(UserRepository users, SubmissionRepository submissions, FunctionalEvaluationRepository functionals, SecurityEvaluationRepository securities, ChallengeRepository challenges) {
-        this.users = users; this.submissions = submissions; this.functionals = functionals; this.securities = securities; this.challenges = challenges;
+        this(users, submissions, functionals, securities, challenges, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public StudentDataService(UserRepository users, SubmissionRepository submissions, FunctionalEvaluationRepository functionals,
+            SecurityEvaluationRepository securities, ChallengeRepository challenges,
+            UnderstandingAssessmentRepository understandingAssessments) {
+        this.users = users; this.submissions = submissions; this.functionals = functionals; this.securities = securities;
+        this.challenges = challenges; this.understandingAssessments = understandingAssessments;
     }
 
     @Transactional(readOnly = true)
     public List<SubmissionHistoryResponse> history(String email) {
         user(email);
         Map<Long, Integer> catalogNumbers = catalogNumbers();
-        return submissions.findByUser_EmailOrderBySubmittedAtDesc(email).stream().map(submission -> historyItem(submission, catalogNumbers)).toList();
+        Map<Long, UnderstandingAssessment> quizzesBySubmission = quizzesBySubmission(email);
+        return submissions.findByUser_EmailOrderBySubmittedAtDesc(email).stream()
+                .map(submission -> historyItem(submission, catalogNumbers, quizzesBySubmission)).toList();
     }
 
     @Transactional(readOnly = true)
     public List<SubmissionHistoryResponse> challengeAttempts(String email, Long challengeId) {
         user(email);
         Map<Long, Integer> catalogNumbers = catalogNumbers();
+        Map<Long, UnderstandingAssessment> quizzesBySubmission = quizzesBySubmission(email);
         return submissions.findByUser_EmailAndChallenge_IdOrderByAttemptNumberAsc(email, challengeId).stream()
                 .sorted(Comparator.comparing(Submission::getSubmittedAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed())
-                .limit(5).map(submission -> historyItem(submission, catalogNumbers)).toList();
+                .limit(5).map(submission -> historyItem(submission, catalogNumbers, quizzesBySubmission)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -167,15 +182,38 @@ public class StudentDataService {
         return numbers;
     }
 
-    private SubmissionHistoryResponse historyItem(Submission submission, Map<Long, Integer> catalogNumbers) {
+    private Map<Long, UnderstandingAssessment> quizzesBySubmission(String email) {
+        if (understandingAssessments == null) return Map.of();
+        Map<Long, UnderstandingAssessment> map = new java.util.HashMap<>();
+        for (UnderstandingAssessment assessment : understandingAssessments.findByUser_EmailOrderByIdDesc(email)) {
+            if (assessment.getSubmission() != null && assessment.getSubmission().getId() != null) {
+                map.putIfAbsent(assessment.getSubmission().getId(), assessment);
+            }
+        }
+        return map;
+    }
+
+    private SubmissionHistoryResponse historyItem(Submission submission, Map<Long, Integer> catalogNumbers,
+            Map<Long, UnderstandingAssessment> quizzesBySubmission) {
         List<SecurityEvaluation> evidence = securities.findBySubmission_Id(submission.getId());
         SecurityEvidenceSummary summary = SecurityEvidenceSummary.from(evidence);
         String functional = functionals.findBySubmission_Id(submission.getId()).map(e -> e.getStatus().name()).orElse("NOT_AVAILABLE");
+        UnderstandingAssessment quiz = quizzesBySubmission.get(submission.getId());
+        SavedUnderstandingQuizResponse quizResponse = quiz == null ? null
+                : new SavedUnderstandingQuizResponse(quiz.getId(), quiz.getStatus().name(), quiz.getScore(),
+                        quiz.getQuestion(), quiz.getAnswer(), quiz.getRootCausePoints(),
+                        quiz.getMechanismPoints(), quiz.getPreventionPoints(),
+                        quiz.getRootCauseFeedback(), quiz.getMechanismFeedback(), quiz.getPreventionFeedback());
+        String understandingStatus = quiz != null ? quiz.getStatus().name()
+                : (submission.getUnderstandingAssessmentStatus() == null ? "UNASSESSED"
+                        : submission.getUnderstandingAssessmentStatus());
+        Integer understandingScore = quiz != null ? quiz.getScore() : submission.getUnderstandingScore();
         return new SubmissionHistoryResponse(submission.getId(), submission.getChallenge().getId(), submission.getChallenge().getChallengeNumber(),
                 catalogNumbers.get(submission.getChallenge().getId()), submission.getChallenge().getTitle(),
                 submission.getChallenge().getDifficulty().name(), submission.getAttemptNumber(), submission.getSubmittedAt(), functional,
                 submission.getRawAssessment(), submission.getLearningScore(), summary.safePercent(), summary.vulnerabilityPercent(),
-                historyEvidenceState(submission, functional, evidence), submission.isVerifiedCompleted());
+                historyEvidenceState(submission, functional, evidence), submission.isVerifiedCompleted(),
+                understandingStatus, understandingScore, quizResponse);
     }
 
     private int safeEvidencePercent(Submission submission) {

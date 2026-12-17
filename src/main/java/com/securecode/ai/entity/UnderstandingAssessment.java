@@ -46,6 +46,7 @@ public class UnderstandingAssessment {
     public void associateWith(Submission submission) { this.submission = submission; }
     public Submission getSubmission() { return submission; }
     public Long getId() { return id; }
+    public String getQuestion() { return question; }
     public String getAnswer() { return answer; }
     public int getRootCausePoints() { return rootCausePoints; }
     public int getMechanismPoints() { return mechanismPoints; }

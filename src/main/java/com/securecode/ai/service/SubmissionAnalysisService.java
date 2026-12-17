@@ -9,6 +9,7 @@ import com.securecode.ai.dto.SubmissionAnalysisResponse;
 import com.securecode.ai.dto.LearningFeedbackResponse;
 import com.securecode.ai.dto.SubmissionContextResponse;
 import com.securecode.ai.dto.LearningScoreBreakdownResponse;
+import com.securecode.ai.dto.SavedUnderstandingQuizResponse;
 import com.securecode.ai.evaluation.common.SecurityFindingEvidenceCodec;
 import com.securecode.ai.evaluation.common.SecurityEvidenceSummary;
 import com.securecode.ai.evaluation.common.StoredSecurityFinding;
@@ -112,16 +113,24 @@ public class SubmissionAnalysisService {
         Assessment assessment = assessment(functional.getStatus(), effectiveSecurityStatus, evidence, securityByEvaluator,
                 submission.getSecurityCorrectnessStatus() == null);
         var score = scoreBreakdown(submission, functional, reconciledSecurity);
-        String explanation = understandingAssessments == null ? null : understandingAssessments
+        var quizEntity = understandingAssessments == null ? null : understandingAssessments
                 .findFirstByUser_IdAndSubmission_IdOrderByIdDesc(submission.getUser().getId(), submissionId)
-                .map(com.securecode.ai.entity.UnderstandingAssessment::getAnswer)
-                .filter(answer -> !answer.isBlank()).orElse(null);
+                .orElse(null);
+        String explanation = quizEntity != null && quizEntity.getAnswer() != null && !quizEntity.getAnswer().isBlank()
+                ? quizEntity.getAnswer()
+                : null;
+        SavedUnderstandingQuizResponse quizResponse = quizEntity == null ? null
+                : new SavedUnderstandingQuizResponse(quizEntity.getId(),
+                        quizEntity.getStatus() == null ? "ASSESSED" : quizEntity.getStatus().name(),
+                        quizEntity.getScore(), quizEntity.getQuestion(), quizEntity.getAnswer(),
+                        quizEntity.getRootCausePoints(), quizEntity.getMechanismPoints(), quizEntity.getPreventionPoints(),
+                        quizEntity.getRootCauseFeedback(), quizEntity.getMechanismFeedback(), quizEntity.getPreventionFeedback());
         return new SubmissionAnalysisResponse(submissionId, assessment.overallDecision(), evaluators, evidence,
                 new AssessmentResponse(assessment.evidenceState()), findingGroups(securityByEvaluator),
                 learningFeedback(functional.getStatus(), evidence, securityByEvaluator.get("GROQ")),
                 new SubmissionContextResponse(submission.getChallenge().getChallengeNumber(), catalogNumber(submission.getChallenge()), submission.getChallenge().getTitle(),
                         submission.getChallenge().getDescription(), submission.getLanguage(), submission.getSourceCode()),
-                score, explanation);
+                score, explanation, quizResponse);
     }
 
     private LearningFeedbackResponse learningFeedback(FunctionalEvaluationStatus functionalStatus,

@@ -49,11 +49,17 @@ class SubmissionAnalysisServiceTests {
         when(understandingAssessments.findFirstByUser_IdAndSubmission_IdOrderByIdDesc(42L, 21L))
                 .thenReturn(Optional.of(selectedExplanation));
         when(selectedExplanation.getAnswer()).thenReturn("This explanation belongs to submission 21.");
+        when(selectedExplanation.getQuestion()).thenReturn("Explain the vulnerability.");
+        when(selectedExplanation.getStatus()).thenReturn(com.securecode.ai.entity.UnderstandingAssessmentStatus.ASSESSED);
+        when(selectedExplanation.getScore()).thenReturn(12);
 
         SubmissionAnalysisResponse response = new SubmissionAnalysisService(submissions, functionalEvaluations,
                 securityEvaluations, codec, null, understandingAssessments).getForStudent(21L, "student@example.com");
 
         assertThat(response.submittedExplanation()).isEqualTo("This explanation belongs to submission 21.");
+        assertThat(response.understandingQuiz()).isNotNull();
+        assertThat(response.understandingQuiz().score()).isEqualTo(12);
+        assertThat(response.understandingQuiz().question()).isEqualTo("Explain the vulnerability.");
     }
 
     @Test

@@ -99,4 +99,41 @@ class StudentDataServiceTests {
         assertThat(summary.challengesSolved()).isZero();
         assertThat(summary.averageLearningScore()).isEqualTo(100.0);
     }
+
+    @Test
+    void historyIncludesSavedUnderstandingQuizWhenUserSubmittedOne() {
+        UserRepository users = Mockito.mock(UserRepository.class);
+        SubmissionRepository submissions = Mockito.mock(SubmissionRepository.class);
+        FunctionalEvaluationRepository functionals = Mockito.mock(FunctionalEvaluationRepository.class);
+        SecurityEvaluationRepository securities = Mockito.mock(SecurityEvaluationRepository.class);
+        ChallengeRepository challenges = Mockito.mock(ChallengeRepository.class);
+        var assessments = Mockito.mock(com.securecode.ai.repository.UnderstandingAssessmentRepository.class);
+        User user = new User("student@example.test", "hash", Role.STUDENT);
+        Challenge challenge = Mockito.mock(Challenge.class);
+        Submission submission = Mockito.mock(Submission.class);
+        when(users.findByEmail("student@example.test")).thenReturn(Optional.of(user));
+        when(submission.getId()).thenReturn(31L);
+        when(submission.getChallenge()).thenReturn(challenge);
+        when(challenge.getId()).thenReturn(5L);
+        when(challenge.getTitle()).thenReturn("SQL Injection");
+        when(challenge.getDifficulty()).thenReturn(Difficulty.EASY);
+        when(submissions.findByUser_EmailOrderBySubmittedAtDesc("student@example.test")).thenReturn(List.of(submission));
+        when(functionals.findBySubmission_Id(31L)).thenReturn(Optional.of(new FunctionalEvaluation(submission, FunctionalEvaluationStatus.PASS, 1, 1, null)));
+        when(securities.findBySubmission_Id(31L)).thenReturn(List.of());
+        var quiz = new com.securecode.ai.entity.UnderstandingAssessment(user, challenge, "Why does SQL injection happen?",
+                "String concatenation mixes code and data; use prepared statements.", 4, 5, 4,
+                com.securecode.ai.entity.UnderstandingAssessmentStatus.ASSESSED, "Good root cause", "Good mechanism", "Good prevention", null);
+        quiz.associateWith(submission);
+        when(assessments.findByUser_EmailOrderByIdDesc("student@example.test")).thenReturn(List.of(quiz));
+
+        var history = new StudentDataService(users, submissions, functionals, securities, challenges, assessments).history("student@example.test");
+
+        assertThat(history).singleElement().satisfies(item -> {
+            assertThat(item.understandingAssessmentStatus()).isEqualTo("ASSESSED");
+            assertThat(item.understandingScore()).isEqualTo(13);
+            assertThat(item.understandingQuiz()).isNotNull();
+            assertThat(item.understandingQuiz().question()).isEqualTo("Why does SQL injection happen?");
+            assertThat(item.understandingQuiz().answer()).contains("prepared statements");
+        });
+    }
 }
