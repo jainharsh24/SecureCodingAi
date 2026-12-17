@@ -38,15 +38,20 @@ public class HintService {
         }
         return new HintResponse(level.name(), title(level), content(challenge, level));
     }
-    private String title(HintAssistanceLevel level) { return switch (level) {
-        case CONCEPTUAL -> "Conceptual hint"; case IMPLEMENTATION -> "Implementation hint"; case SOLUTION -> "Solution reveal";
-    }; }
+    private String title(HintAssistanceLevel level) {
+        return switch (level) {
+            case CONCEPTUAL -> "Conceptual hint";
+            case IMPLEMENTATION -> "Implementation hint";
+        };
+    }
+
     private String content(Challenge challenge, HintAssistanceLevel level) {
         String target = nonBlank(challenge.getVulnerabilitySubtype(), challenge.getVulnerabilityType(), "the target vulnerability");
         return switch (level) {
-            case CONCEPTUAL -> "Identify where untrusted input crosses into a security-sensitive operation for " + target + ". Keep data separate from the operation's syntax or control structure.";
-            case IMPLEMENTATION -> "Trace the untrusted input to its sensitive sink. Replace string construction or direct interpretation with the language or library's parameter, binding, allow-list, or safe API mechanism required for " + target + ".";
-            case SOLUTION -> "Reference solution:\n" + nonBlank(challenge.getSecureReferenceCode(), "No reference solution is configured for this challenge.");
+            case CONCEPTUAL -> "Identify where untrusted input crosses into a security-sensitive operation for " + target
+                    + ". Keep data separate from the operation's syntax or control structure.";
+            case IMPLEMENTATION -> "Trace the untrusted input to its sensitive sink. Replace string construction or direct interpretation with the language or library's parameter, binding, allow-list, or safe API mechanism required for "
+                    + target + ".";
         };
     }
     private Challenge challenge(Long id) { return challenges.findById(id).filter(Challenge::isActive)

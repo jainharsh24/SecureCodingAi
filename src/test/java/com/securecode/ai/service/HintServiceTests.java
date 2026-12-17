@@ -37,4 +37,19 @@ class HintServiceTests {
         assertThat(result.level()).isEqualTo("CONCEPTUAL");
         verify(views, never()).save(any(HintViewEvent.class));
     }
+
+    @Test
+    void exposesOnlyConceptualAndImplementationHints() {
+        ChallengeRepository challenges = mock(ChallengeRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        HintViewEventRepository views = mock(HintViewEventRepository.class);
+        Challenge challenge = new Challenge(1, "SQL", "Use parameters", "java", "Injection", "SQL Injection", "CWE-89", "", Difficulty.EASY);
+        User user = new User("student@example.com", "unused", Role.STUDENT);
+        when(challenges.findById(1L)).thenReturn(Optional.of(challenge));
+        when(users.findByEmail("student@example.com")).thenReturn(Optional.of(user));
+
+        var available = new HintService(challenges, users, views).available(1L, "student@example.com");
+
+        assertThat(available).extracting(h -> h.level()).containsExactly("CONCEPTUAL", "IMPLEMENTATION");
+    }
 }

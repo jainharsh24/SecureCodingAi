@@ -24,7 +24,6 @@ CREATE TABLE IF NOT EXISTS challenges (
     vulnerability_subtype VARCHAR(100),
     cwe VARCHAR(32),
     starter_code TEXT,
-    secure_reference_code TEXT,
     difficulty VARCHAR(16) NOT NULL DEFAULT 'MEDIUM',
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -160,3 +159,7 @@ CREATE INDEX IF NOT EXISTS idx_understanding_assessments_user_challenge
     ON understanding_assessments (user_id, challenge_id, id);
 CREATE INDEX IF NOT EXISTS idx_understanding_assessments_submission
     ON understanding_assessments (submission_id, id);
+
+ALTER TABLE challenges DROP COLUMN IF EXISTS secure_reference_code;
+DELETE FROM hint_view_events WHERE assistance_level = 'SOLUTION';
+UPDATE submissions SET highest_hint_assistance = 'IMPLEMENTATION' WHERE highest_hint_assistance = 'SOLUTION';

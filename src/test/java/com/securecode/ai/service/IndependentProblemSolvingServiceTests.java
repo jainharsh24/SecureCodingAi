@@ -37,16 +37,10 @@ class IndependentProblemSolvingServiceTests {
     }
 
     @Test
-    void solutionRevealScoresZeroPoints() {
-        when(views.findByUser_IdAndChallenge_Id(1L, 2L)).thenReturn(List.of(view(HintAssistanceLevel.SOLUTION)));
-        assertThat(service.score(1L, 2L)).isEqualTo(new IndependentProblemSolvingResult(0, HintAssistanceLevel.SOLUTION));
-    }
-
-    @Test
     void multipleHintsUseTheHighestAssistanceLevel() {
         when(views.findByUser_IdAndChallenge_Id(1L, 2L)).thenReturn(List.of(view(HintAssistanceLevel.CONCEPTUAL),
-                view(HintAssistanceLevel.IMPLEMENTATION), view(HintAssistanceLevel.SOLUTION)));
-        assertThat(service.score(1L, 2L)).isEqualTo(new IndependentProblemSolvingResult(0, HintAssistanceLevel.SOLUTION));
+                view(HintAssistanceLevel.IMPLEMENTATION)));
+        assertThat(service.score(1L, 2L)).isEqualTo(new IndependentProblemSolvingResult(5, HintAssistanceLevel.IMPLEMENTATION));
     }
 
     private HintViewEvent view(HintAssistanceLevel level) {

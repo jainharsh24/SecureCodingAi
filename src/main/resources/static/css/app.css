@@ -88,8 +88,8 @@ button { cursor:pointer; }
 .editor-layout > .details { grid-area:details!important; }
 .editor-layout > .editor-card { grid-area:editor!important; }
 .hint-panel { overflow:hidden; }
-.hint-output { min-width:0; max-height:240px; overflow:auto; }
-.hint-content { overflow-wrap:anywhere; word-break:break-word; }
+.hint-output { min-width:0; max-height:260px; overflow-y:auto; overflow-x:hidden; margin-top:8px; }
+.hint-content { margin:6px 0 0; max-width:100%; font:inherit; line-height:1.6; white-space:normal; overflow-wrap:break-word; word-break:normal; }
 @media (max-width:800px) { .editor-layout { grid-template-areas:"details" "editor"; } }
 
 /* Keep every requested history field visible while allowing the table to scroll on smaller screens. */

@@ -18,7 +18,10 @@ public class IndependentProblemSolvingService {
         return highestAssistance == null ? new IndependentProblemSolvingResult(15, null)
                 : new IndependentProblemSolvingResult(highestAssistance.independentProblemSolvingScore(), highestAssistance);
     }
-    private int assistanceRank(HintAssistanceLevel level) { return switch (level) {
-        case CONCEPTUAL -> 1; case IMPLEMENTATION -> 2; case SOLUTION -> 3;
-    }; }
+    private int assistanceRank(HintAssistanceLevel level) {
+        return switch (level) {
+            case CONCEPTUAL -> 1;
+            case IMPLEMENTATION -> 2;
+        };
+    }
 }
