@@ -1,4 +1,4 @@
-/* Submission Analysis Page Styles */
+/* Submission Analysis Static Two-Column Layout */
 
 .submission-analysis-page,
 .submission-analysis-page * {
@@ -10,7 +10,7 @@
 }
 
 .submission-analysis-page .page-intro {
-  margin: 3px 0 14px;
+  margin: 4px 0 14px;
   color: var(--muted);
 }
 
@@ -19,25 +19,20 @@
   color: var(--ink-strong);
 }
 
-.submission-analysis-page .analysis-page-layout {
+.analysis-columns {
   display: grid;
-  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  grid-template-columns: minmax(300px, 0.85fr) minmax(0, 1.15fr);
   gap: 12px;
-  align-items: stretch;
+  align-items: start;
   width: 100%;
 }
 
-.submission-analysis-page .analysis-page-layout > .analysis-context {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+.analysis-col-left,
+.analysis-col-right {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  height: 100%;
-}
-
-.submission-analysis-page .analysis-board {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  min-width: 0;
 }
 
 .submission-analysis-page .card {
@@ -67,8 +62,8 @@
 }
 
 .analysis-challenge-card h3 {
-  margin: 12px 0 7px;
-  font-size: 19px;
+  margin: 10px 0 6px;
+  font-size: 18px;
   line-height: 1.25;
 }
 
@@ -81,21 +76,19 @@
 
 .submitted-code-card {
   display: flex;
-  min-height: 0;
   flex-direction: column;
   overflow: hidden;
 }
 
 .copy-code {
-  padding: 6px 9px;
+  padding: 6px 10px;
   font-size: 12px;
 }
 
 .submitted-code-scroll {
   max-width: 100%;
-  height: clamp(360px, 52vh, 560px);
+  height: clamp(280px, 42vh, 460px);
   margin-top: 10px;
-  flex: 1 1 auto;
   overflow: auto;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -131,11 +124,27 @@
 .code-string { color: #f59e0b; }
 .code-comment { color: #86d36c; }
 
+/* Overall Decision Card with Status Tones */
 .analysis-decision {
   display: flex !important;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+}
+
+.analysis-decision.decision-pass {
+  border-color: var(--success) !important;
+  background: var(--success-bg);
+}
+
+.analysis-decision.decision-fail {
+  border-color: var(--danger) !important;
+  background: var(--danger-bg);
+}
+
+.analysis-decision.decision-warn {
+  border-color: var(--warning) !important;
+  background: var(--warning-bg);
 }
 
 .analysis-decision p {
@@ -144,6 +153,7 @@
   font-size: 13px;
 }
 
+/* Fixed 4-Column Evaluators Grid */
 .analysis-evaluators {
   display: grid;
   gap: 10px;
@@ -151,14 +161,15 @@
 
 .submission-analysis-page .evaluator-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
   margin: 0;
 }
 
 .submission-analysis-page .evaluator-card {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 7px;
   min-height: 112px;
   padding: 12px;
@@ -176,13 +187,22 @@
   margin: 0;
   color: var(--muted);
   font-size: 12px;
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
+/* Security Evidence & Assessment Equal-Height Pair */
 .analysis-evidence-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.security-evidence,
+.analysis-assessment {
+  display: flex;
+  flex-direction: column;
+  min-height: 128px;
 }
 
 .evidence-summary {
@@ -195,7 +215,7 @@
 
 .evidence-bar {
   display: flex;
-  height: 10px;
+  height: 9px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--surface-subtle);
@@ -204,8 +224,44 @@
 .evidence-bar .safe { background: var(--success); }
 .evidence-bar .vulnerable { background: var(--danger); }
 
-.feedback-group {
+.evidence-counts {
+  margin: auto 0 0 !important;
+  padding-top: 8px;
+  font-size: 12px;
+}
+
+.assessment-pill-row {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+/* Static Feedback & Findings Cards */
+.analysis-feedback,
+.analysis-findings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.analysis-feedback h3,
+.analysis-findings h3 {
+  margin: 4px 0 2px;
+  font-size: 15px;
+}
+
+.analysis-static-empty p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.finding-group + .finding-group {
   margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.feedback-group {
+  margin-top: 8px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -215,7 +271,7 @@
 }
 
 .feedback-group ul {
-  margin: 5px 0 0;
+  margin: 4px 0 0;
   padding-left: 18px;
 }
 
@@ -223,8 +279,11 @@
   margin-top: 4px;
 }
 
-.learning-score-breakdown {
-  display: grid;
+/* Learning Score & Understanding Quiz */
+.learning-score-breakdown,
+.understanding-panel {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
@@ -238,7 +297,7 @@
   display: flex;
   justify-content: space-between;
   gap: 6px;
-  padding: 8px;
+  padding: 8px 10px;
   border-radius: 7px;
   background: var(--surface-subtle);
   color: var(--muted);
@@ -250,19 +309,37 @@
   white-space: nowrap;
 }
 
-@media (max-width: 820px) {
-  .submission-analysis-page .analysis-page-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .submission-analysis-page .analysis-page-layout > .analysis-context {
-    height: auto;
-  }
-  .submission-analysis-page .submitted-code-scroll {
-    height: 400px;
+.score-reasons {
+  margin: 4px 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.overall-score-line {
+  margin: 4px 0 0 !important;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+@media (max-width: 1120px) {
+  .submission-analysis-page .evaluator-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 900px) {
+  .analysis-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .submitted-code-scroll {
+    height: 360px;
+  }
+}
+
+@media (max-width: 560px) {
+  .submission-analysis-page .evaluator-grid,
   .analysis-evidence-grid,
   .score-components {
     grid-template-columns: minmax(0, 1fr);
