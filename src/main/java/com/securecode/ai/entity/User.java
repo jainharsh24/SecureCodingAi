@@ -22,6 +22,9 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @Column(nullable = false, length = 60)
+    private String username;
+
     @Column(nullable = false)
     private String name;
 
@@ -38,15 +41,28 @@ public class User {
     protected User() {
     }
 
-    public User(String name, String email, String passwordHash, Role role) {
+    public User(String name, String username, String email, String passwordHash, Role role) {
         this.name = name;
+        this.username = (username == null || username.isBlank()) ? defaultUsername(email) : username.trim();
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
     }
 
+    public User(String name, String email, String passwordHash, Role role) {
+        this(name, defaultUsername(email), email, passwordHash, role);
+    }
+
     /** Kept for callers created before display names were introduced. */
     public User(String email, String passwordHash, Role role) { this(email.substring(0, email.indexOf('@')), email, passwordHash, role); }
+
+    private static String defaultUsername(String email) {
+        int at = email == null ? -1 : email.indexOf('@');
+        String prefix = at > 0 ? email.substring(0, at) : (email == null ? "user" : email);
+        String clean = prefix.replaceAll("[^A-Za-z0-9_.-]", "_");
+        if (clean.length() < 3) clean = clean + "_user";
+        return clean.length() > 60 ? clean.substring(0, 60) : clean;
+    }
 
     @PrePersist
     void setCreatedAt() {
@@ -62,7 +78,9 @@ public class User {
     public String getEmail() {
         return email;
     }
+    public String getUsername() { return username; }
     public String getName() { return name; }
+    public void changeUsername(String username) { this.username = username; }
     public void changeName(String name) { this.name = name; }
     public void changePasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public void changeRole(Role role) { this.role = role; }

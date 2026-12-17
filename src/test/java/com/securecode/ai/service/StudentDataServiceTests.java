@@ -136,4 +136,27 @@ class StudentDataServiceTests {
             assertThat(item.understandingQuiz().answer()).contains("prepared statements");
         });
     }
+
+    @Test
+    void updatesUsernameAndRejectsDuplicateUsernames() {
+        UserRepository users = Mockito.mock(UserRepository.class);
+        SubmissionRepository submissions = Mockito.mock(SubmissionRepository.class);
+        FunctionalEvaluationRepository functionals = Mockito.mock(FunctionalEvaluationRepository.class);
+        SecurityEvaluationRepository securities = Mockito.mock(SecurityEvaluationRepository.class);
+        User user = new User("Harsh Jain", "harsh_old", "harsh@example.test", "hash", Role.STUDENT);
+        when(users.findByEmail("harsh@example.test")).thenReturn(Optional.of(user));
+        when(submissions.findByUser_EmailOrderBySubmittedAtDesc("harsh@example.test")).thenReturn(List.of());
+        when(users.existsByUsernameIgnoreCase("harsh_new")).thenReturn(false);
+        when(users.existsByUsernameIgnoreCase("taken_name")).thenReturn(true);
+
+        var service = new StudentDataService(users, submissions, functionals, securities);
+        var updated = service.updateProfile("harsh@example.test", new com.securecode.ai.dto.UpdateProfileRequest(null, "harsh_new"));
+        assertThat(updated.username()).isEqualTo("harsh_new");
+        assertThat(updated.name()).isEqualTo("Harsh Jain");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                service.updateProfile("harsh@example.test", new com.securecode.ai.dto.UpdateProfileRequest(null, "taken_name")))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+                .hasMessageContaining("already taken");
+    }
 }

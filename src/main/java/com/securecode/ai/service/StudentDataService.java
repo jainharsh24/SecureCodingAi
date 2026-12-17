@@ -4,6 +4,7 @@ import com.securecode.ai.dto.SubmissionHistoryResponse;
 import com.securecode.ai.dto.SavedUnderstandingQuizResponse;
 import com.securecode.ai.dto.LearningProgressPoint;
 import com.securecode.ai.dto.StudentAnalyticsResponse;
+import com.securecode.ai.dto.UpdateProfileRequest;
 import com.securecode.ai.dto.UserSummaryResponse;
 import com.securecode.ai.dto.VulnerabilitySubtypeProgress;
 import com.securecode.ai.dto.DifficultyAccuracyResponse;
@@ -91,11 +92,41 @@ public class StudentDataService {
     @Transactional(readOnly = true)
     public UserSummaryResponse summary(String email) {
         User user = user(email);
-        List<Submission> all = submissions.findByUser_EmailOrderBySubmittedAtDesc(email);
+        return buildSummary(user);
+    }
+
+    @Transactional
+    public UserSummaryResponse updateProfile(String email, UpdateProfileRequest request) {
+        User user = user(email);
+        boolean changed = false;
+        if (request.name() != null && !request.name().isBlank()) {
+            user.changeName(request.name().trim());
+            changed = true;
+        }
+        if (request.username() != null && !request.username().isBlank()) {
+            String nextUsername = request.username().trim();
+            boolean conflict = user.getId() != null
+                    ? users.existsByUsernameIgnoreCaseAndIdNot(nextUsername, user.getId())
+                    : (!nextUsername.equalsIgnoreCase(user.getUsername()) && users.existsByUsernameIgnoreCase(nextUsername));
+            if (conflict) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "This username is already taken");
+            }
+            user.changeUsername(nextUsername);
+            changed = true;
+        }
+        if (!changed) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide a name or username to update");
+        }
+        users.save(user);
+        return buildSummary(user);
+    }
+
+    private UserSummaryResponse buildSummary(User user) {
+        List<Submission> all = submissions.findByUser_EmailOrderBySubmittedAtDesc(user.getEmail());
         long attempted = all.stream().map(s -> s.getChallenge().getId()).distinct().count();
         long solved = all.stream().filter(this::completed).map(s -> s.getChallenge().getId()).distinct().count();
         double average = all.isEmpty() ? 0 : Math.round(all.stream().mapToInt(Submission::getLearningScore).average().orElse(0) * 10.0) / 10.0;
-        return new UserSummaryResponse(user.getName(), user.getEmail(), solved, attempted, all.size(), average);
+        return new UserSummaryResponse(user.getName(), user.getUsername(), user.getEmail(), solved, attempted, all.size(), average);
     }
 
     @Transactional(readOnly = true)

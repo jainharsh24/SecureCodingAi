@@ -38,10 +38,26 @@ public class AuthService {
         if (userRepository.existsByEmail(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists");
         }
-
+        String requestedUsername = request.username() == null || request.username().isBlank() ? null : request.username().trim();
+        if (requestedUsername != null && userRepository.existsByUsernameIgnoreCase(requestedUsername)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This username is already taken");
+        }
+        String username = requestedUsername != null ? requestedUsername : uniqueDefaultUsername(email);
         String name = request.name() == null || request.name().isBlank() ? email.substring(0, email.indexOf('@')) : request.name().trim();
-        User user = userRepository.save(new User(name, email, passwordEncoder.encode(request.password()), Role.STUDENT));
+        User user = userRepository.save(new User(name, username, email, passwordEncoder.encode(request.password()), Role.STUDENT));
         return authenticationResponse(user);
+    }
+
+    private String uniqueDefaultUsername(String email) {
+        String base = email.substring(0, email.indexOf('@')).replaceAll("[^A-Za-z0-9._-]", "_");
+        if (base.length() < 3) base = base + "_user";
+        if (base.length() > 52) base = base.substring(0, 52);
+        String candidate = base;
+        int suffix = 2;
+        while (userRepository.existsByUsernameIgnoreCase(candidate)) {
+            candidate = base + suffix++;
+        }
+        return candidate;
     }
 
     @Transactional(readOnly = true)
@@ -71,6 +87,7 @@ public class AuthService {
         return new AuthenticationResponse(
                 message,
                 user.getName(),
+                user.getUsername(),
                 user.getEmail(),
                 user.getRole().name(), token);
     }

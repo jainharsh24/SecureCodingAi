@@ -37,7 +37,20 @@ public class AdminManagementService {
         if (request.password() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A password is required when creating a user");
         }
-        return response(users.save(new User(request.name().trim(), email, passwords.encode(request.password()), request.role())));
+        String username = uniqueDefaultUsername(email);
+        return response(users.save(new User(request.name().trim(), username, email, passwords.encode(request.password()), request.role())));
+    }
+
+    private String uniqueDefaultUsername(String email) {
+        String base = email.substring(0, email.indexOf('@')).replaceAll("[^A-Za-z0-9._-]", "_");
+        if (base.length() < 3) base = base + "_user";
+        if (base.length() > 52) base = base.substring(0, 52);
+        String candidate = base;
+        int suffix = 2;
+        while (users.existsByUsernameIgnoreCase(candidate)) {
+            candidate = base + suffix++;
+        }
+        return candidate;
     }
 
     @Transactional
