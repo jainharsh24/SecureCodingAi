@@ -228,6 +228,7 @@ async function profile() {
         let s = await api.summary().catch(() => null);
         if (s) state.summary = s;
         let displayName = esc(state.summary?.name || state.user?.name || "Admin");
+        let displayUsername = esc(state.summary?.username || state.user?.username || "");
         let displayEmail = esc(state.summary?.email || state.user?.email || "");
 
         shell(`<h1 class="page-title">Profile & settings</h1>
@@ -235,6 +236,7 @@ async function profile() {
             <section class="card">
                 <h2>Account details</h2>
                 <p><b>Name:</b> ${displayName}</p>
+                <p><b>Username:</b> @${displayUsername || "—"}</p>
                 <p><b>Email:</b> ${displayEmail}</p>
                 <p><b>Role:</b> <span class="pill pass">${esc(state.user?.role || "ADMIN")}</span></p>
                 <p><b>Challenges solved:</b> ${state.summary?.challengesSolved ?? 0}</p>
@@ -245,7 +247,10 @@ async function profile() {
                     <label class="field">Name
                         <input name="name" value="${displayName}" required maxlength="120">
                     </label>
-                    <button class="secondary">Save name</button>
+                    <label class="field">Username
+                        <input name="username" value="${displayUsername}" minlength="3" maxlength="60" pattern="[A-Za-z0-9._-]+">
+                    </label>
+                    <button class="secondary">Save profile</button>
                 </form>
                 <h2 style="margin-top:20px;">Change password</h2>
                 <form id="pass-form" class="admin-form">
@@ -265,13 +270,18 @@ async function profile() {
         $("#name-form").onsubmit = async e => {
             e.preventDefault();
             let msg = $("#msg");
+            let formData = new FormData(e.target);
             try {
-                let updated = await api.profile(new FormData(e.target).get("name"));
+                let updated = await api.profile({
+                    name: formData.get("name"),
+                    username: formData.get("username") || null
+                });
                 state.summary = updated;
                 state.user.name = updated.name;
-                store.save({ ...state.user, name: updated.name });
+                state.user.username = updated.username;
+                store.save({ ...state.user, name: updated.name, username: updated.username });
                 msg.style.color = "var(--success)";
-                msg.textContent = "Name updated successfully.";
+                msg.textContent = "Profile updated successfully.";
                 let chip = $("#admin-user-chip");
                 if (chip) chip.textContent = updated.name;
             } catch (x) {

@@ -10,7 +10,7 @@ import { renderLearningHub } from "./pages/learning.js";
 import { renderAnalytics } from "./pages/analytics.js";
 import { renderHistory } from "./pages/history.js";
 import { renderAnalysis } from "./pages/analysis.js";
-import { renderProfile } from "./pages/profile.js";
+import { openProfileDrawer } from "./pages/profile.js";
 
 function route() {
   if (!state.user) {
@@ -22,6 +22,11 @@ function route() {
     return;
   }
   const [page, id] = (location.hash.slice(2) || "home").split("/");
+  if (page === "profile") {
+    history.replaceState({}, "", "#/home");
+    renderHome().then(() => openProfileDrawer());
+    return;
+  }
   if (page === "analysis") {
     renderAnalysis(id);
     return;
@@ -32,13 +37,12 @@ function route() {
     learning: renderLearningHub,
     analytics: renderAnalytics,
     history: renderHistory,
-    profile: renderProfile,
     challenge: () => renderEditor(id)
   };
   (handlers[page] || renderHome)();
 }
 
-registerNavigation(route, () => renderAuth("login", route));
+registerNavigation(route, () => renderAuth("login", route), openProfileDrawer);
 
 async function restoreSession() {
   initTheme();

@@ -50,11 +50,13 @@ export function formatSubmittedAt(value) {
 
 let routerHandler = () => {};
 let authRenderer = () => {};
+let profileDrawerHandler = () => {};
 let dropdownDocumentListenersBound = false;
 
-export function registerNavigation(onRoute, onAuth) {
+export function registerNavigation(onRoute, onAuth, onProfile = () => {}) {
   routerHandler = onRoute;
   authRenderer = onAuth;
+  profileDrawerHandler = onProfile;
 }
 
 export async function closeActiveAssessment() {
@@ -70,6 +72,10 @@ export async function closeActiveAssessment() {
 }
 
 export function go(page) {
+  if (page === "profile") {
+    profileDrawerHandler();
+    return;
+  }
   if (state.activeAssessment && !page.startsWith(`analysis/${state.activeAssessment.id}/`)) {
     closeActiveAssessment();
   }
