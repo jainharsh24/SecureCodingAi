@@ -1,4 +1,5 @@
 import { learningTopics } from "./learning-topics.js";
+import { bindThemeToggles, initTheme } from "./theme.js";
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>'"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]));
@@ -33,7 +34,7 @@ const api = {
     },
     me: () => api.r("/api/auth/me"),
     summary: () => api.r("/api/student/summary"),
-    profile: name => api.r("/api/student/profile", { method: "PUT", body: JSON.stringify({ name }) }),
+    profile: payload => api.r("/api/student/profile", { method: "PUT", body: JSON.stringify(typeof payload === "string" ? { name: payload } : payload) }),
     password: (currentPassword, newPassword) => api.r("/api/student/password", { method: "PUT", body: JSON.stringify({ currentPassword, newPassword }) }),
     users: () => api.r("/api/admin/users"),
     createUser: x => api.r("/api/admin/users", { method: "POST", body: JSON.stringify(x) }),
@@ -70,9 +71,10 @@ function shell(content, page) {
         ["profile", "Profile"]
     ];
     let adminName = esc(state.summary?.name || state.user?.name || state.user?.email || "Admin");
+    let themeBtn = '<button type="button" class="theme-toggle" data-theme-toggle></button>';
     let topbarAccount = page === "home"
-        ? `<span class="topbar-actions"><button type="button" class="home-user-chip" id="admin-user-chip" title="View Profile">${adminName}</button><button id="logout" class="secondary logout-button">Logout</button></span>`
-        : `<span class="topbar-actions"><span class="user-chip" id="admin-user-chip" title="View Profile">${adminName}</span><button id="logout" class="secondary logout-button">Logout</button></span>`;
+        ? `<span class="topbar-actions">${themeBtn}<button type="button" class="home-user-chip" id="admin-user-chip" title="View Profile">${adminName}</button><button id="logout" class="secondary logout-button">Logout</button></span>`
+        : `<span class="topbar-actions">${themeBtn}<span class="user-chip" id="admin-user-chip" title="View Profile">${adminName}</span><button id="logout" class="secondary logout-button">Logout</button></span>`;
 
     $("#app").innerHTML = `<div class="layout admin-layout">
         <aside class="sidebar">
@@ -94,6 +96,7 @@ function shell(content, page) {
     document.querySelectorAll("[data-go]").forEach(x => x.onclick = () => go(x.dataset.go));
     $("#logout").onclick = signOut;
     $("#admin-user-chip")?.addEventListener("click", () => go("profile"));
+    bindThemeToggles(document.getElementById("app"));
 }
 
 function go(page) {
@@ -630,6 +633,7 @@ function route() {
 }
 
 async function restore() {
+    initTheme();
     if (!store.token()) {
         location.replace("/");
         return;

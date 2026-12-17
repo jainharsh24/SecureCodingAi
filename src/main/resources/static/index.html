@@ -5,13 +5,155 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="SecureCode AI student workspace">
   <title>SecureCode AI</title>
-
+  <script>
+    (function () {
+      var saved = localStorage.getItem("scai-theme");
+      if (saved === "dark" || saved === "light") {
+        document.documentElement.dataset.theme = saved;
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/css/theme.css?v=securecode">
   <link rel="stylesheet" href="/css/app.css?v=securecode">
   <link rel="stylesheet" href="/css/analysis.css?v=securecode">
   <link rel="icon" href="data:,">
 </head>
 <body>
-<div id="app" class="app-shell"></div>
-<script type="module" src="/js/app.js?v=securecode"></script>
+  <div id="app" class="app-shell"></div>
+
+  <!-- Auth View Template -->
+  <template id="tpl-auth">
+    <main class="auth-layout">
+      <div class="auth-theme-bar">
+        <button type="button" class="theme-toggle" data-theme-toggle></button>
+      </div>
+      <section class="auth-card">
+        <div class="brand">SecureCode <span>AI</span></div>
+        <h1 data-auth-title>Welcome back</h1>
+        <form id="auth-form">
+          <label class="field hidden" data-name-field>
+            Name
+            <input name="name">
+          </label>
+          <label class="field">
+            Email
+            <input name="email" type="email" required>
+          </label>
+          <label class="field">
+            Password
+            <input name="password" type="password" required>
+          </label>
+          <div id="auth-note" class="notice hidden"></div>
+          <button class="primary" data-auth-submit>Sign in</button>
+        </form>
+        <button type="button" class="link-button" id="auth-switch">Register</button>
+      </section>
+    </main>
+  </template>
+
+  <!-- Main Student App Shell Template -->
+  <template id="tpl-shell">
+    <div class="app-shell">
+      <header class="app-navbar">
+        <button type="button" class="nav-brand" data-go="home" aria-label="SecureCode AI home">
+          SecureCode <span>AI</span>
+        </button>
+        <button type="button" class="nav-toggle" aria-label="Open navigation" aria-expanded="false">Menu</button>
+        <nav class="app-nav" aria-label="Main navigation"></nav>
+        <div class="nav-spacer"></div>
+        <div class="navbar-actions">
+          <button type="button" class="theme-toggle" data-theme-toggle></button>
+          <div class="navbar-account">
+            <button type="button" class="navbar-user" aria-haspopup="menu" aria-expanded="false"></button>
+            <div class="navbar-dropdown hidden" role="menu">
+              <button type="button" role="menuitem" data-navbar-action="profile">Profile</button>
+              <button type="button" role="menuitem" data-navbar-action="logout">Logout</button>
+            </div>
+          </div>
+        </div>
+      </header>
+      <main class="app-main">
+        <div class="page"></div>
+      </main>
+    </div>
+  </template>
+
+  <!-- Home Page Template (Original Reference Design Preserved) -->
+  <template id="tpl-home">
+    <section class="home-page redesigned-home">
+      <section class="home-hero">
+        <div class="home-hero-copy">
+          <p class="home-kicker">SECURE CODING PRACTICE</p>
+          <h1>Practice. Learn.<br>Write <span>Secure Code.</span></h1>
+          <p>SecureCode AI is a hands-on platform to help you learn secure coding by solving real-world vulnerability challenges with instant functional and security feedback.</p>
+          <button type="button" class="primary home-cta" id="home-browse-btn">Browse Challenges <b>→</b></button>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hero-orb orb-one"></div>
+          <div class="hero-orb orb-two"></div>
+          <div class="hero-shield">♙<small>⌁</small></div>
+          <div class="hero-developer">
+            <div class="dev-head"></div>
+            <div class="dev-body"></div>
+            <div class="dev-laptop"><i></i><i></i><i></i><i></i></div>
+          </div>
+          <div class="hero-check check-one"><b>✓</b><span>Functional Tests<br><strong>PASS</strong></span></div>
+          <div class="hero-check check-two"><b>✓</b><span>Security Analysis<br><strong>SAFE</strong></span></div>
+          <div class="hero-note"><span>Learn<br>Practice<br>Get Feedback<br>Build Secure Code</span><b>▮▮▮</b></div>
+        </div>
+      </section>
+
+      <section class="home-aim">
+        <div class="aim-icon">◎<b>➤</b></div>
+        <h2>Aim of SecureCode AI</h2>
+        <p>The aim of this platform is to help students and developers learn and practice secure coding through hands-on challenges. It focuses on real-world vulnerabilities, provides instant functional and security feedback, and builds the skills needed to write safe and secure software.</p>
+      </section>
+
+      <section class="home-content-grid">
+        <article class="home-panel why-panel">
+          <h2>Why Learn Secure Coding?</h2>
+          <p>Security vulnerabilities can lead to data breaches, financial loss and real-world impact. Learning secure coding helps you:</p>
+          <ul>
+            <li><i>♙</i>Build safer and more reliable software</li>
+            <li><i>♟</i>Protect users and sensitive data</li>
+            <li><i>▣</i>Improve your skills and career opportunities</li>
+            <li><i>✦</i>Develop a security-first mindset</li>
+          </ul>
+        </article>
+
+        <article class="home-panel learn-panel">
+          <h2>What to Learn?</h2>
+          <p>Practice challenges across common vulnerability types, starting with injection attacks and more.</p>
+          <div class="topic-grid">
+            <div class="topic-card coral"><b>▣</b><span>SQL<br>Injection</span></div>
+            <div class="topic-card green"><b>◒</b><span>NoSQL<br>Injection</span></div>
+            <div class="topic-card blue"><b>⌘</b><span>Command<br>Injection</span></div>
+            <div class="topic-card violet"><b>⌘</b><span>LDAP<br>Injection</span></div>
+            <div class="topic-card blue"><b>&lt;/&gt;</b><span>XPath<br>Injection</span></div>
+            <div class="topic-card cyan"><b>▤</b><span>XML<br>Injection</span></div>
+            <div class="topic-card blue"><b>◎</b><span>XXE<br>Injection</span></div>
+            <div class="topic-card orange"><b>✉</b><span>Email Header<br>Injection</span></div>
+            <div class="topic-card teal"><b>▣</b><span>Template<br>Injection</span></div>
+            <div class="topic-card blue"><b>&lt;/&gt;</b><span>Code<br>Injection</span></div>
+            <div class="topic-card coral"><b>↔</b><span>CRLF<br>Injection</span></div>
+            <div class="topic-card violet"><b>⬡</b><span>GraphQL<br>Injection</span></div>
+          </div>
+        </article>
+
+        <article class="home-panel how-panel">
+          <h2>How to Learn?</h2>
+          <p>Follow a simple process to learn and improve with each attempt.</p>
+          <ol>
+            <li><b>1</b><div><strong>Learn the Concept</strong><span>Read the challenge description and key concepts in the Learning Hub.</span></div></li>
+            <li><b>2</b><div><strong>Solve the Challenge</strong><span>Write and submit your code in the in-built editor.</span></div></li>
+            <li><b>3</b><div><strong>Get Feedback</strong><span>Receive functional test results and security analysis from automated tools.</span></div></li>
+            <li><b>4</b><div><strong>Improve and Practice</strong><span>Use the feedback, hints and explanations to fix issues and strengthen your secure coding skills.</span></div></li>
+          </ol>
+        </article>
+      </section>
+    </section>
+  </template>
+
+  <script type="module" src="/js/app.js?v=securecode"></script>
 </body>
 </html>

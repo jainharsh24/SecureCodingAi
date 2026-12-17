@@ -1,7 +1,270 @@
-.section-label { margin:0; color:var(--muted); font-size:12px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
-.evaluator-grid { display:grid; grid-template-columns:repeat(5,minmax(140px,1fr)); gap:12px; margin-bottom:18px; }
-.evaluator-card { min-height:112px; }.evaluator-card h3 { font-size:15px; }
-.evaluator-card .pass { color:var(--success); font-weight:800; }.evaluator-card .fail,.evaluator-card .error { color:var(--danger); font-weight:800; }.evaluator-card .warning { color:var(--warning); font-weight:800; }.evaluator-card .gray { color:var(--muted); font-weight:800; }
-.evidence-summary,.evidence-summary + .card,.evidence-summary + .card + .card { margin-bottom:18px; }
-.evidence-bar { height:11px; overflow:hidden; margin-top:7px; border-radius:999px; background:#e5e7eb; }.evidence-bar span { display:block; height:100%; border-radius:inherit; }
-@media (max-width:800px) { .evaluator-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+/* Submission Analysis Page Styles */
+
+.submission-analysis-page,
+.submission-analysis-page * {
+  min-width: 0;
+}
+
+.submission-analysis-page {
+  width: 100%;
+}
+
+.submission-analysis-page .page-intro {
+  margin: 3px 0 14px;
+  color: var(--muted);
+}
+
+.submission-analysis-page .analysis-page-title {
+  margin: 0;
+  color: var(--ink-strong);
+}
+
+.submission-analysis-page .analysis-page-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  gap: 12px;
+  align-items: stretch;
+  width: 100%;
+}
+
+.submission-analysis-page .analysis-page-layout > .analysis-context {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  height: 100%;
+}
+
+.submission-analysis-page .analysis-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.submission-analysis-page .card {
+  margin: 0;
+  padding: 14px 16px;
+  border-color: var(--line);
+}
+
+.analysis-card-head,
+.analysis-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.analysis-number,
+.analysis-language {
+  display: inline-flex;
+  width: max-content;
+  padding: 5px 9px;
+  border-radius: 8px;
+  color: var(--brand);
+  background: var(--brand-soft);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.analysis-challenge-card h3 {
+  margin: 12px 0 7px;
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.analysis-challenge-card .analysis-description {
+  margin: 0 0 12px;
+  color: var(--muted);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.submitted-code-card {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.copy-code {
+  padding: 6px 9px;
+  font-size: 12px;
+}
+
+.submitted-code-scroll {
+  max-width: 100%;
+  height: clamp(360px, 52vh, 560px);
+  margin-top: 10px;
+  flex: 1 1 auto;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--code-ink);
+  background: var(--code-bg);
+  tab-size: 4;
+}
+
+.submitted-code-lines {
+  min-width: max-content;
+  margin: 0;
+  padding: 8px 0 8px 48px;
+  counter-reset: code-line;
+  font: 12px/1.55 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  white-space: pre;
+}
+
+.submitted-code-lines li {
+  min-height: 18px;
+  padding: 0 14px;
+}
+
+.submitted-code-lines li::marker {
+  color: #8492a6;
+}
+
+.submitted-code-lines code {
+  color: var(--code-ink);
+  font: inherit;
+}
+
+.code-keyword { color: #60a5fa; }
+.code-string { color: #f59e0b; }
+.code-comment { color: #86d36c; }
+
+.analysis-decision {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.analysis-decision p {
+  margin: 4px 0 0 !important;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.analysis-evaluators {
+  display: grid;
+  gap: 10px;
+}
+
+.submission-analysis-page .evaluator-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.submission-analysis-page .evaluator-card {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-height: 112px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-soft);
+}
+
+.submission-analysis-page .evaluator-card h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.submission-analysis-page .evaluator-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.analysis-evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.evidence-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 7px;
+  font-size: 12px;
+}
+
+.evidence-bar {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+}
+
+.evidence-bar .safe { background: var(--success); }
+.evidence-bar .vulnerable { background: var(--danger); }
+
+.feedback-group {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.feedback-group ul {
+  margin: 5px 0 0;
+  padding-left: 18px;
+}
+
+.feedback-group li + li {
+  margin-top: 4px;
+}
+
+.learning-score-breakdown {
+  display: grid;
+  gap: 8px;
+}
+
+.score-components {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.score-components span {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 7px;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.score-components strong {
+  color: var(--ink-strong);
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .submission-analysis-page .analysis-page-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .submission-analysis-page .analysis-page-layout > .analysis-context {
+    height: auto;
+  }
+  .submission-analysis-page .submitted-code-scroll {
+    height: 400px;
+  }
+}
+
+@media (max-width: 520px) {
+  .analysis-evidence-grid,
+  .score-components {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
