@@ -50,7 +50,7 @@ function renderList() {
   );
 
   const shown = filterAndSortChallenges(filtered, { query, difficulty, sort: sort.value });
-  $("#challenge-list").innerHTML = shown.length
+  $("#list").innerHTML = shown.length
     ? shown.map(challengeCard).join("")
     : '<div class="card empty">No challenges match these filters.</div>';
 
@@ -84,7 +84,7 @@ function buildFilterBar(items) {
 export async function renderChallenges() {
   shell(`<h1 class="page-title">Challenges</h1>
     <div id="challenge-filters" class="filters">${buildFilterBar(state.challenges)}</div>
-    <div id="challenge-list" class="grid two"></div>`, "challenges");
+    <div id="list" class="grid two"></div>`, "challenges");
 
   try {
     state.challenges = await api.challenges();
@@ -94,13 +94,10 @@ export async function renderChallenges() {
       el.oninput = renderList;
       el.onchange = renderList;
     });
-    // Keep #list alias class on list wrapper so existing responsive grid rules apply cleanly
-    const listEl = $("#challenge-list");
-    listEl.id = "list";
     renderList();
   } catch (error) {
     if (!isUnauthorized(error)) {
-      $("#challenge-list").innerHTML = `<p class="notice error">${esc(error.message)}</p>`;
+      $("#list").innerHTML = `<p class="notice error">${esc(error.message)}</p>`;
     }
   }
 }
