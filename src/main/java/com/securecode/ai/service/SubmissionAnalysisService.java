@@ -17,6 +17,8 @@ import com.securecode.ai.entity.FunctionalEvaluationStatus;
 import com.securecode.ai.entity.SecurityEvaluation;
 import com.securecode.ai.entity.Submission;
 import com.securecode.ai.entity.Challenge;
+import com.securecode.ai.entity.UnderstandingAssessmentStatus;
+import com.securecode.ai.evaluation.SecurityCorrectnessStatus;
 import com.securecode.ai.repository.ChallengeRepository;
 import com.securecode.ai.repository.FunctionalEvaluationRepository;
 import com.securecode.ai.repository.SecurityEvaluationRepository;
@@ -48,6 +50,8 @@ public class SubmissionAnalysisService {
     private final SecurityFindingEvidenceCodec findingEvidenceCodec;
     private final ChallengeRepository challenges;
     private final UnderstandingAssessmentRepository understandingAssessments;
+    private final SecurityCorrectnessScoringService securityCorrectnessScoringService;
+    private final OverallLearningScoreService overallLearningScoreService;
 
     public SubmissionAnalysisService(SubmissionRepository submissionRepository,
             FunctionalEvaluationRepository functionalEvaluationRepository,
@@ -55,17 +59,30 @@ public class SubmissionAnalysisService {
         this(submissionRepository, functionalEvaluationRepository, securityEvaluationRepository, findingEvidenceCodec, null, null);
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
     public SubmissionAnalysisService(SubmissionRepository submissionRepository,
             FunctionalEvaluationRepository functionalEvaluationRepository,
             SecurityEvaluationRepository securityEvaluationRepository, SecurityFindingEvidenceCodec findingEvidenceCodec,
             ChallengeRepository challenges, UnderstandingAssessmentRepository understandingAssessments) {
+        this(submissionRepository, functionalEvaluationRepository, securityEvaluationRepository, findingEvidenceCodec,
+                challenges, understandingAssessments, new SecurityCorrectnessScoringService(findingEvidenceCodec),
+                new OverallLearningScoreService());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SubmissionAnalysisService(SubmissionRepository submissionRepository,
+            FunctionalEvaluationRepository functionalEvaluationRepository,
+            SecurityEvaluationRepository securityEvaluationRepository, SecurityFindingEvidenceCodec findingEvidenceCodec,
+            ChallengeRepository challenges, UnderstandingAssessmentRepository understandingAssessments,
+            SecurityCorrectnessScoringService securityCorrectnessScoringService,
+            OverallLearningScoreService overallLearningScoreService) {
         this.submissionRepository = submissionRepository;
         this.functionalEvaluationRepository = functionalEvaluationRepository;
         this.securityEvaluationRepository = securityEvaluationRepository;
         this.findingEvidenceCodec = findingEvidenceCodec;
         this.challenges = challenges;
         this.understandingAssessments = understandingAssessments;
+        this.securityCorrectnessScoringService = securityCorrectnessScoringService;
+        this.overallLearningScoreService = overallLearningScoreService;
     }
 
     @Transactional(readOnly = true)
@@ -78,19 +95,23 @@ public class SubmissionAnalysisService {
 
         FunctionalEvaluation functional = functionalEvaluationRepository.findBySubmission_Id(submissionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission evaluation not found"));
-        Map<String, SecurityEvaluation> securityByEvaluator = securityEvaluationRepository.findBySubmission_Id(submissionId)
-                .stream().collect(Collectors.toMap(item -> item.getEvaluatorName().toUpperCase(Locale.ROOT),
+        List<SecurityEvaluation> persistedSecurity = securityEvaluationRepository.findBySubmission_Id(submissionId);
+        Map<String, SecurityEvaluation> securityByEvaluator = persistedSecurity.stream()
+                .collect(Collectors.toMap(item -> item.getEvaluatorName().toUpperCase(Locale.ROOT),
                         Function.identity(), (first, ignored) -> first));
 
         List<EvaluatorResultResponse> evaluators = new ArrayList<>();
         evaluators.add(new EvaluatorResultResponse("JUDGE0", "Judge0", functional.getStatus().name(), true, null));
         for (EvaluatorDefinition definition : EVALUATOR_CATALOG.subList(1, EVALUATOR_CATALOG.size())) {
-            evaluators.add(toSecurityEvaluator(definition, securityByEvaluator.get(definition.id())));
+            evaluators.add(toSecurityEvaluator(definition, functional.getStatus(), securityByEvaluator.get(definition.id())));
         }
 
         EvidenceSummaryResponse evidence = evidenceSummary(securityByEvaluator.values());
-        Assessment assessment = assessment(functional.getStatus(), submission.getSecurityCorrectnessStatus(), evidence, securityByEvaluator);
-        var score = scoreBreakdown(submission, functional);
+        SecurityCorrectnessResult reconciledSecurity = reconcileSecurityCorrectness(submission, functional, persistedSecurity);
+        String effectiveSecurityStatus = reconciledSecurity == null ? submission.getSecurityCorrectnessStatus() : reconciledSecurity.status().name();
+        Assessment assessment = assessment(functional.getStatus(), effectiveSecurityStatus, evidence, securityByEvaluator,
+                submission.getSecurityCorrectnessStatus() == null);
+        var score = scoreBreakdown(submission, functional, reconciledSecurity);
         String explanation = understandingAssessments == null ? null : understandingAssessments
                 .findFirstByUser_IdAndSubmission_IdOrderByIdDesc(submission.getUser().getId(), submissionId)
                 .map(com.securecode.ai.entity.UnderstandingAssessment::getAnswer)
@@ -150,11 +171,14 @@ public class SubmissionAnalysisService {
         return findings.isEmpty() ? null : new EvaluatorFindingsResponse(definition.id(), definition.displayName(), findings);
     }
 
-    private EvaluatorResultResponse toSecurityEvaluator(EvaluatorDefinition definition, SecurityEvaluation evaluation) {
+    private EvaluatorResultResponse toSecurityEvaluator(EvaluatorDefinition definition, FunctionalEvaluationStatus functionalStatus,
+            SecurityEvaluation evaluation) {
         if (evaluation == null) {
             if ("GROQ".equals(definition.id())) {
-                return new EvaluatorResultResponse(definition.id(), definition.displayName(), "NOT_RUN", false,
-                        "LLM evaluation was not run because this submission did not reach security evaluation");
+                String reason = functionalStatus == FunctionalEvaluationStatus.PASS
+                        ? "The LLM learning evaluator was not run for this submission"
+                        : "LLM evaluation was not run because functional checks did not pass";
+                return new EvaluatorResultResponse(definition.id(), definition.displayName(), "NOT_RUN", false, reason);
             }
             return new EvaluatorResultResponse(definition.id(), definition.displayName(), "NOT_AVAILABLE", false, null);
         }
@@ -192,8 +216,23 @@ public class SubmissionAnalysisService {
                 summary.vulnerableCount(), summary.validEvaluatorCount());
     }
 
+    private SecurityCorrectnessResult reconcileSecurityCorrectness(Submission submission, FunctionalEvaluation functional,
+            List<SecurityEvaluation> persistedSecurity) {
+        if (functional.getStatus() != FunctionalEvaluationStatus.PASS) {
+            return null;
+        }
+        if (submission.getSecurityCorrectnessStatus() == null || (submission.getSecurityScore() == null
+                && !persistedSecurity.isEmpty())) {
+            SecurityCorrectnessResult computed = securityCorrectnessScoringService.score(submission.getChallenge(), persistedSecurity);
+            if (computed.score() != null || submission.getSecurityCorrectnessStatus() == null) {
+                return computed;
+            }
+        }
+        return null;
+    }
+
     private Assessment assessment(FunctionalEvaluationStatus functionalStatus, String securityStatus,
-            EvidenceSummaryResponse evidence, Map<String, SecurityEvaluation> securityByEvaluator) {
+            EvidenceSummaryResponse evidence, Map<String, SecurityEvaluation> securityByEvaluator, boolean unpersistedLegacyStatus) {
         if (functionalStatus == FunctionalEvaluationStatus.FAIL) return new Assessment("Functional Fail", "Functional Fail");
         if (functionalStatus == FunctionalEvaluationStatus.STARTER_CODE) return new Assessment("Submitted code is starter code", "INCOMPLETE ATTEMPT");
         if (functionalStatus != FunctionalEvaluationStatus.PASS) return new Assessment("NOT_AVAILABLE", "NOT_AVAILABLE");
@@ -214,7 +253,11 @@ public class SubmissionAnalysisService {
         if ("AVAILABLE_EVIDENCE_SAFE".equals(securityStatus)) {
             return new Assessment("SECURITY PASS", "SAFE FROM AVAILABLE EVIDENCE");
         }
-        if ("VERIFIED_SAFE".equals(securityStatus)) return new Assessment("SECURITY PASS", "VERIFIED SAFE");
+        if ("VERIFIED_SAFE".equals(securityStatus)) {
+            return unpersistedLegacyStatus
+                    ? new Assessment("SECURITY PASS", "STRONG SAFE EVIDENCE")
+                    : new Assessment("SECURITY PASS", "VERIFIED SAFE");
+        }
         if (evidence.vulnerableCount() == 0) return new Assessment("SECURITY PASS", "STRONG SAFE EVIDENCE");
         if (evidence.safeCount() == 0) return new Assessment("SECURITY FAIL", "STRONG VULNERABILITY EVIDENCE");
         if (evidence.safeCount() > evidence.vulnerableCount()) return new Assessment("SECURITY PASS", "MOSTLY SAFE — CONFLICT EXISTS");
@@ -228,29 +271,49 @@ public class SubmissionAnalysisService {
         return Math.round(25f * evaluation.getPassedTests() / evaluation.getTotalTests());
     }
 
-    private LearningScoreBreakdownResponse scoreBreakdown(Submission submission, FunctionalEvaluation functional) {
-        boolean functionallyCorrect = functional.getStatus() == FunctionalEvaluationStatus.PASS;
-        boolean securityVerified = "VERIFIED_SAFE".equals(submission.getSecurityCorrectnessStatus());
-        String understandingStatus = submission.getUnderstandingAssessmentStatus() == null ? "UNASSESSED"
-                : submission.getUnderstandingAssessmentStatus();
+    private LearningScoreBreakdownResponse scoreBreakdown(Submission submission, FunctionalEvaluation functional,
+            SecurityCorrectnessResult reconciledSecurity) {
+        int functionalPts = functionalScore(functional);
+        Integer securityPts = reconciledSecurity != null ? reconciledSecurity.score() : submission.getSecurityScore();
+        String securityStatusName = reconciledSecurity != null
+                ? reconciledSecurity.status().name()
+                : submission.getSecurityCorrectnessStatus();
+        SecurityCorrectnessStatus securityStatus = parseSecurityStatus(securityStatusName);
+        UnderstandingAssessmentStatus understandingStatusEnum = parseUnderstandingStatus(submission.getUnderstandingAssessmentStatus());
+        String understandingStatus = understandingStatusEnum == null ? "UNASSESSED" : understandingStatusEnum.name();
         String independenceStatus = submission.getIndependentProblemSolvingScore() == null ? "UNASSESSED" : "ASSESSED";
-        String finalAssessment = submission.isVerifiedMastered() ? "MASTERED"
-                : submission.isVerifiedCompleted() ? "COMPLETED"
+
+        var calculated = overallLearningScoreService.calculate(functional.getStatus(), functionalPts, securityPts,
+                securityStatus, submission.getUnderstandingScore(), understandingStatusEnum,
+                submission.getIndependentProblemSolvingScore());
+
+        boolean useCalculated = submission.getLearningScoreState() == null
+                || reconciledSecurity != null
+                || submission.getLearningScore() > calculated.displayedScore();
+        int displayedScore = useCalculated ? calculated.displayedScore() : submission.getLearningScore();
+        Integer verifiedFinalScore = useCalculated ? calculated.verifiedFinalScore() : submission.getVerifiedFinalScore();
+        String scoreState = useCalculated ? calculated.scoreState() : submission.getLearningScoreState();
+        boolean completed = useCalculated ? calculated.challengeCompleted() : submission.isVerifiedCompleted();
+        boolean mastered = useCalculated ? calculated.challengeMastered() : submission.isVerifiedMastered();
+        boolean functionallyCorrect = functional.getStatus() == FunctionalEvaluationStatus.PASS;
+        boolean securityVerified = securityStatus == SecurityCorrectnessStatus.VERIFIED_SAFE && functionallyCorrect;
+        String finalAssessment = mastered ? "MASTERED"
+                : completed ? "COMPLETED"
                 : !functionallyCorrect ? "FUNCTIONAL_REQUIREMENTS_NOT_MET"
                 : !securityVerified ? "SECURITY_NOT_VERIFIED" : "INCOMPLETE";
-        return new LearningScoreBreakdownResponse(submission.getLearningScore(), submission.getVerifiedFinalScore(),
-                submission.getLearningScoreState(), functionalScore(functional), submission.getSecurityScore(),
+        return new LearningScoreBreakdownResponse(displayedScore, verifiedFinalScore,
+                scoreState, functionalPts, securityPts,
                 submission.getUnderstandingScore(), submission.getIndependentProblemSolvingScore(), understandingStatus,
                 independenceStatus, functionallyCorrect, securityVerified, finalAssessment,
-                submission.isVerifiedCompleted(), submission.isVerifiedMastered(), scoreReasons(submission, functionallyCorrect, securityVerified));
+                completed, mastered, scoreReasons(submission, securityStatusName, functionallyCorrect, securityVerified, mastered));
     }
 
-    private List<String> scoreReasons(Submission submission, boolean functionallyCorrect, boolean securityVerified) {
+    private List<String> scoreReasons(Submission submission, String securityStatusName, boolean functionallyCorrect,
+            boolean securityVerified, boolean mastered) {
         List<String> reasons = new ArrayList<>();
         if (!functionallyCorrect) reasons.add("Functional evaluation did not pass.");
-        String security = submission.getSecurityCorrectnessStatus();
-        if ("TARGETED_VULNERABILITY".equals(security)) reasons.add("A challenge-targeted vulnerability was confirmed.");
-        else if ("CONFLICTING_EVIDENCE".equals(security)) reasons.add("Security evaluators reported conflicting evidence.");
+        if ("TARGETED_VULNERABILITY".equals(securityStatusName)) reasons.add("A challenge-targeted vulnerability was confirmed.");
+        else if ("CONFLICTING_EVIDENCE".equals(securityStatusName)) reasons.add("Security evaluators reported conflicting evidence.");
         else if (!securityVerified) reasons.add("Required security evidence is unavailable or unverified.");
         if (!"ASSESSED".equals(submission.getUnderstandingAssessmentStatus())) reasons.add("Vulnerability understanding has not been assessed.");
         else if (submission.getUnderstandingScore() == null
@@ -258,11 +321,23 @@ public class SubmissionAnalysisService {
             reasons.add("Understanding assessment has not met the mastery criterion.");
         }
         if (submission.getIndependentProblemSolvingScore() == null) reasons.add("Independence has not been assessed.");
-        else if (!submission.isVerifiedMastered() && submission.getIndependentProblemSolvingScore() <= OverallLearningScoreService.MASTERY_COMPONENT_MINIMUM_EXCLUSIVE) {
+        else if (!mastered && submission.getIndependentProblemSolvingScore() <= OverallLearningScoreService.MASTERY_COMPONENT_MINIMUM_EXCLUSIVE) {
             reasons.add("Recorded assistance prevents independent mastery.");
         }
         if (reasons.isEmpty()) reasons.add("All mastery criteria were satisfied.");
         return reasons;
+    }
+
+    private SecurityCorrectnessStatus parseSecurityStatus(String value) {
+        if (value == null || value.isBlank()) return null;
+        try { return SecurityCorrectnessStatus.valueOf(value); }
+        catch (IllegalArgumentException exception) { return SecurityCorrectnessStatus.UNVERIFIED; }
+    }
+
+    private UnderstandingAssessmentStatus parseUnderstandingStatus(String value) {
+        if (value == null || value.isBlank()) return null;
+        try { return UnderstandingAssessmentStatus.valueOf(value); }
+        catch (IllegalArgumentException exception) { return null; }
     }
 
     private Integer catalogNumber(Challenge challenge) {

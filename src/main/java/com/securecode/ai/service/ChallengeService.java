@@ -152,8 +152,10 @@ public class ChallengeService {
         int attempts = user == null ? 0 : (int) submissionRepository.countByUser_IdAndChallenge_Id(user.getId(), c.getId());
         List<com.securecode.ai.entity.Submission> submissions = user == null ? List.of()
                 : submissionRepository.findByUser_EmailAndChallenge_IdOrderByAttemptNumberAsc(user.getEmail(), c.getId());
-        Predicate<com.securecode.ai.entity.Submission> successful = submission -> submission.getLearningScoreState() == null
-                ? submission.getLearningScore() >= 90 : submission.isVerifiedCompleted();
+        Predicate<com.securecode.ai.entity.Submission> successful = submission -> submission.isVerifiedCompleted()
+                || (submission.getLearningScoreState() == null
+                        && "VERIFIED_SAFE".equals(submission.getSecurityCorrectnessStatus())
+                        && submission.getLearningScore() >= OverallLearningScoreService.SOLVED_THRESHOLD);
         boolean solved = submissions.stream().anyMatch(successful);
         boolean mastered = submissions.stream().anyMatch(com.securecode.ai.entity.Submission::isVerifiedMastered);
         Long successfulSubmissionId = submissions.stream().filter(successful)

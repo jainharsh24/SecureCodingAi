@@ -242,4 +242,64 @@ class SubmissionAnalysisServiceTests {
         assertThat(response.evaluators()).filteredOn(item -> item.evaluator().equals("GROQ"))
                 .extracting(item -> item.result()).containsExactly("UNVERIFIED");
     }
+
+    @Test
+    void reconcilesCompletedSecurityEvaluatorsInsteadOfShowingBlankSecurityScoreOrStaleHundred() {
+        SubmissionRepository submissions = Mockito.mock(SubmissionRepository.class);
+        FunctionalEvaluationRepository functionalEvaluations = Mockito.mock(FunctionalEvaluationRepository.class);
+        SecurityEvaluationRepository securityEvaluations = Mockito.mock(SecurityEvaluationRepository.class);
+        SecurityFindingEvidenceCodec codec = Mockito.mock(SecurityFindingEvidenceCodec.class);
+        Submission submission = Mockito.mock(Submission.class);
+        Challenge challenge = new Challenge(27, "Code and Data Separation", "Description", "java", "Injection", "Code Injection", "CWE-94", "", Difficulty.EASY);
+        when(submission.getUser()).thenReturn(new User("student@example.com", "unused", Role.STUDENT));
+        when(submission.getChallenge()).thenReturn(challenge);
+        when(submission.getLanguage()).thenReturn("java");
+        when(submission.getSourceCode()).thenReturn("class Main { }");
+        when(submission.getLearningScore()).thenReturn(100);
+        when(submissions.findById(222L)).thenReturn(Optional.of(submission));
+        when(functionalEvaluations.findBySubmission_Id(222L))
+                .thenReturn(Optional.of(new FunctionalEvaluation(submission, FunctionalEvaluationStatus.PASS, 2, 2, null)));
+        when(securityEvaluations.findBySubmission_Id(222L)).thenReturn(List.of(
+                new SecurityEvaluation(submission, "SEMGREP", false, null, null, "INFO", null, "{}", "COMPLETED", null),
+                new SecurityEvaluation(submission, "SPOTBUGS", false, null, null, "INFO", null, "{}", "COMPLETED", null)));
+
+        SubmissionAnalysisResponse response = new SubmissionAnalysisService(submissions, functionalEvaluations,
+                securityEvaluations, codec).getForStudent(222L, "student@example.com");
+
+        assertThat(response.learningScore().functionalScore()).isEqualTo(25);
+        assertThat(response.learningScore().securityScore()).isEqualTo(45);
+        assertThat(response.learningScore().securityVerified()).isTrue();
+        assertThat(response.learningScore().overallScore()).isEqualTo(70);
+        assertThat(response.evaluators()).filteredOn(item -> item.evaluator().equals("GROQ"))
+                .extracting(item -> item.error()).containsExactly("The LLM learning evaluator was not run for this submission");
+    }
+
+    @Test
+    void capsStaleHundredOverallScoreWhenSecurityEvidenceIsUnavailable() {
+        SubmissionRepository submissions = Mockito.mock(SubmissionRepository.class);
+        FunctionalEvaluationRepository functionalEvaluations = Mockito.mock(FunctionalEvaluationRepository.class);
+        SecurityEvaluationRepository securityEvaluations = Mockito.mock(SecurityEvaluationRepository.class);
+        SecurityFindingEvidenceCodec codec = Mockito.mock(SecurityFindingEvidenceCodec.class);
+        Submission submission = Mockito.mock(Submission.class);
+        Challenge challenge = new Challenge(28, "NoSQL", "Description", "java", "Injection", "NoSQL Injection", "CWE-943", "", Difficulty.EASY);
+        when(submission.getUser()).thenReturn(new User("student@example.com", "unused", Role.STUDENT));
+        when(submission.getChallenge()).thenReturn(challenge);
+        when(submission.getLanguage()).thenReturn("java");
+        when(submission.getSourceCode()).thenReturn("class Main { }");
+        when(submission.getLearningScore()).thenReturn(100);
+        when(submissions.findById(223L)).thenReturn(Optional.of(submission));
+        when(functionalEvaluations.findBySubmission_Id(223L))
+                .thenReturn(Optional.of(new FunctionalEvaluation(submission, FunctionalEvaluationStatus.PASS, 2, 2, null)));
+        when(securityEvaluations.findBySubmission_Id(223L)).thenReturn(List.of());
+
+        SubmissionAnalysisResponse response = new SubmissionAnalysisService(submissions, functionalEvaluations,
+                securityEvaluations, codec).getForStudent(223L, "student@example.com");
+
+        assertThat(response.learningScore().functionalScore()).isEqualTo(25);
+        assertThat(response.learningScore().securityScore()).isNull();
+        assertThat(response.learningScore().securityVerified()).isFalse();
+        assertThat(response.learningScore().overallScore()).isEqualTo(25);
+        assertThat(response.learningScore().verifiedFinalScore()).isNull();
+        assertThat(response.learningScore().challengeCompleted()).isFalse();
+    }
 }

@@ -118,6 +118,27 @@ class OverallLearningScoreServiceTests {
         assertThat(result.challengeMastered()).isFalse();
     }
 
+    @Test
+    void functionalOnlyPassNeverReceivesSecurityPointsOrVerifiedCompletion() {
+        var result = score(FunctionalEvaluationStatus.PASS, 25, 45, SecurityCorrectnessStatus.UNVERIFIED,
+                null, null, 15);
+
+        assertThat(result.displayedScore()).isEqualTo(40);
+        assertThat(result.verifiedFinalScore()).isNull();
+        assertThat(result.challengeCompleted()).isFalse();
+        assertThat(result.challengeMastered()).isFalse();
+    }
+
+    @Test
+    void compilationErrorCannotEarnFunctionalOrSecurityPoints() {
+        var result = score(FunctionalEvaluationStatus.COMPILATION_ERROR, 25, 45, SecurityCorrectnessStatus.VERIFIED_SAFE,
+                15, UnderstandingAssessmentStatus.ASSESSED, 15);
+
+        assertThat(result.displayedScore()).isEqualTo(30);
+        assertThat(result.verifiedFinalScore()).isNull();
+        assertThat(result.challengeCompleted()).isFalse();
+    }
+
     private OverallLearningScoreResult score(FunctionalEvaluationStatus functional, int functionalPoints,
             Integer securityPoints, SecurityCorrectnessStatus security, Integer understandingPoints,
             UnderstandingAssessmentStatus understanding, Integer independentPoints) {

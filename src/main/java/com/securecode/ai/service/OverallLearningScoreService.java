@@ -21,26 +21,34 @@ public class OverallLearningScoreService {
     public OverallLearningScoreResult calculate(FunctionalEvaluationStatus functionalStatus, int functionalScore,
             Integer securityScore, SecurityCorrectnessStatus securityStatus, Integer understandingScore,
             UnderstandingAssessmentStatus understandingStatus, Integer independentScore) {
-        int available = bounded(functionalScore, FUNCTIONAL_MAX) + bounded(securityScore, SECURITY_MAX)
-                + bounded(understandingScore, UNDERSTANDING_MAX) + bounded(independentScore, INDEPENDENCE_MAX);
-        // A failed functional run can contribute the earned partial functional points to the
-        // displayed progress score, but it must never make the aggregate a verified final score.
+        boolean functionalEvaluated = functionalStatus == FunctionalEvaluationStatus.PASS
+                || functionalStatus == FunctionalEvaluationStatus.FAIL;
+        int safeFunctional = functionalEvaluated ? bounded(functionalScore, FUNCTIONAL_MAX) : 0;
         boolean functionalVerified = functionalStatus == FunctionalEvaluationStatus.PASS;
-        boolean securityVerifiedSafe = securityStatus == SecurityCorrectnessStatus.VERIFIED_SAFE;
+        boolean securityVerifiedSafe = functionalVerified && securityStatus == SecurityCorrectnessStatus.VERIFIED_SAFE;
+        boolean securityScored = functionalVerified && (securityStatus == SecurityCorrectnessStatus.VERIFIED_SAFE
+                || securityStatus == SecurityCorrectnessStatus.TARGETED_VULNERABILITY);
+        int safeSecurity = securityScored ? bounded(securityScore, SECURITY_MAX) : 0;
+        int safeUnderstanding = understandingStatus == UnderstandingAssessmentStatus.ASSESSED
+                ? bounded(understandingScore, UNDERSTANDING_MAX) : 0;
+        int safeIndependent = bounded(independentScore, INDEPENDENCE_MAX);
+
+        int available = safeFunctional + safeSecurity + safeUnderstanding + safeIndependent;
         boolean allComponentsValid = functionalVerified && securityVerifiedSafe;
-        boolean targetedVulnerability = securityStatus == SecurityCorrectnessStatus.TARGETED_VULNERABILITY;
+        boolean targetedVulnerability = functionalVerified
+                && securityStatus == SecurityCorrectnessStatus.TARGETED_VULNERABILITY;
         int capped = targetedVulnerability ? Math.min(49, available) : available;
         // SOLVED is the verified functional and security baseline: 25 + 45 = 70.
         // Do not infer it from a status alone when reading malformed or legacy rows.
-        boolean completed = functionalVerified && bounded(functionalScore, FUNCTIONAL_MAX) == FUNCTIONAL_MAX
-                && securityVerifiedSafe && bounded(securityScore, SECURITY_MAX) == SECURITY_MAX
+        boolean completed = functionalVerified && safeFunctional == FUNCTIONAL_MAX
+                && securityVerifiedSafe && safeSecurity == SECURITY_MAX
                 && capped >= SOLVED_THRESHOLD;
         // Mastery is intentionally stricter than completion: the learner must independently
-        // explain the concept perfectly and solve without recorded assistance.
+        // explain the concept cleanly and solve without recorded assistance.
         boolean mastered = completed && capped >= MASTERY_THRESHOLD
                 && understandingStatus == UnderstandingAssessmentStatus.ASSESSED
-                && understandingScore != null && understandingScore > MASTERY_COMPONENT_MINIMUM_EXCLUSIVE
-                && independentScore != null && independentScore > MASTERY_COMPONENT_MINIMUM_EXCLUSIVE;
+                && safeUnderstanding > MASTERY_COMPONENT_MINIMUM_EXCLUSIVE
+                && independentScore != null && safeIndependent > MASTERY_COMPONENT_MINIMUM_EXCLUSIVE;
         String state = targetedVulnerability ? "TARGETED_VULNERABILITY"
                 : securityStatus == SecurityCorrectnessStatus.CONFLICTING_EVIDENCE ? "CONFLICTING_EVIDENCE"
                 : securityStatus == null || securityStatus == SecurityCorrectnessStatus.UNVERIFIED
