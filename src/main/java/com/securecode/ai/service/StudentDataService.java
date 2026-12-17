@@ -238,7 +238,7 @@ public class StudentDataService {
         String understandingStatus = quiz != null ? quiz.getStatus().name()
                 : (submission.getUnderstandingAssessmentStatus() == null ? "UNASSESSED"
                         : submission.getUnderstandingAssessmentStatus());
-        Integer understandingScore = quiz != null ? quiz.getScore() : submission.getUnderstandingScore();
+        Integer understandingScore = quiz != null ? Integer.valueOf(quiz.getScore()) : submission.getUnderstandingScore();
         return new SubmissionHistoryResponse(submission.getId(), submission.getChallenge().getId(), submission.getChallenge().getChallengeNumber(),
                 catalogNumbers.get(submission.getChallenge().getId()), submission.getChallenge().getTitle(),
                 submission.getChallenge().getDifficulty().name(), submission.getAttemptNumber(), submission.getSubmittedAt(), functional,

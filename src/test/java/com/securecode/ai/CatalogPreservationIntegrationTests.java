@@ -25,6 +25,7 @@ class CatalogPreservationIntegrationTests {
     @Autowired private UserRepository users;
     @Autowired private SubmissionAnalysisService analysis;
     @Autowired private ChallengeService challengeService;
+    @Autowired private com.securecode.ai.service.StudentDataService studentDataService;
 
     @Test
     void exposesTheOriginalInjectionCatalogAndTwelveBasicPrerequisites() {
@@ -69,5 +70,17 @@ class CatalogPreservationIntegrationTests {
         assertThat(response.submissionContext().challengeTitle()).isEqualTo(historicalSubmission.getChallenge().getTitle());
         assertThat(response.submissionContext().challengeDescription()).isEqualTo(historicalSubmission.getChallenge().getDescription());
         assertThat(response.submissionContext().submittedCode()).isEqualTo(historicalSubmission.getSourceCode());
+    }
+
+    @Test
+    void studentHistoryAndChallengeAttemptsLoadCleanlyForAllUsers() {
+        for (var user : users.findAll()) {
+            var history = studentDataService.history(user.getEmail());
+            assertThat(history).isNotNull();
+            for (var item : history) {
+                var attempts = studentDataService.challengeAttempts(user.getEmail(), item.challengeId());
+                assertThat(attempts).isNotNull();
+            }
+        }
     }
 }

@@ -48,9 +48,9 @@ function accuracyCards(items) {
       ${items.map(item => {
         const hasEval = item.evaluatedAttempts > 0;
         const percent = hasEval ? item.accuracyPercent : 0;
-        return `<article class="card compact-metric accuracy-card">
+        return `<article class="card accuracy-card">
           <span class="difficulty-pill difficulty-${item.difficulty.toLowerCase()}">${esc(item.difficulty)}</span>
-          <div class="stat">${hasEval ? `${percent}%` : "—"}</div>
+          <div class="stat">${hasEval ? `${percent}%` : "N/A"}</div>
           <div class="stat-label">${hasEval ? `${item.successfulAttempts}/${item.evaluatedAttempts} evaluated attempts passed` : "No evaluated attempts"}</div>
           <span class="accuracy-meter${hasEval ? "" : " empty"}"><i style="width:${percent}%"></i></span>
         </article>`;
